@@ -403,7 +403,7 @@ export default function App() {
                   {targetScale.toLocaleString()} target tracks
                 </span>
                 <span className="mono" style={{ color: 'var(--accent)' }}>
-                  v0.2 · Stage 2 MVP (Main Theme + 10 Scene Categories)
+                  v0.4 · Batch 1 Complete (300 / 1,200 Clean v2.0 Tracks)
                 </span>
               </div>
               <div className="progress-bar-track">
