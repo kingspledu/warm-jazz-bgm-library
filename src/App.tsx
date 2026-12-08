@@ -157,7 +157,7 @@ export default function App() {
   }, [qaMap]);
 
   useEffect(() => {
-    fetch('./data/catalog.json')
+    fetch(`./data/catalog.json?v=${Date.now()}`, { cache: 'no-store' })
       .then((r) => r.json())
       .then((data: CatalogData) => setCatalog(data))
       .catch((err) => console.error('Failed to load catalog.json', err));
