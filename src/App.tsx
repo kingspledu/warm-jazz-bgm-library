@@ -18,6 +18,9 @@ import {
   SkipForward,
   FileText,
   Sparkles,
+  Repeat,
+  Repeat1,
+  Shuffle,
 } from 'lucide-react';
 import type { CatalogData, CueSheetItem, QaReviewState, Track } from './types';
 
@@ -121,6 +124,9 @@ export default function App() {
   const [baseVolume, setBaseVolume] = useState(0.85);
   const [duckDb, setDuckDb] = useState<0 | -12 | -18>(0);
   const [voiceSimActive, setVoiceSimActive] = useState(false);
+  const [repeatMode, setRepeatMode] = useState<'all' | 'one' | 'off'>('all');
+  const [shuffleOn, setShuffleOn] = useState(false);
+  const playedShuffleRef = useRef<Set<string>>(new Set());
 
   // Drawers
   const [detailTrack, setDetailTrack] = useState<Track | null>(null);
@@ -318,12 +324,61 @@ export default function App() {
     a.click();
   };
 
-  const stepTrack = (dir: -1 | 1) => {
-    if (!currentTrack || filteredTracks.length === 0) return;
+  const stepTrack = (dir: -1 | 1, fromEnded = false) => {
+    if (filteredTracks.length === 0) return;
+    if (!currentTrack) {
+      playTrack(filteredTracks[0]);
+      return;
+    }
+    if (fromEnded && repeatMode === 'one') {
+      playTrack(currentTrack, 0);
+      return;
+    }
+    if (shuffleOn && dir === 1) {
+      playedShuffleRef.current.add(currentTrack.id);
+      let candidates = filteredTracks.filter((t) => !playedShuffleRef.current.has(t.id));
+      if (candidates.length === 0) {
+        if (fromEnded && repeatMode === 'off') {
+          setIsPlaying(false);
+          return;
+        }
+        playedShuffleRef.current.clear();
+        candidates = filteredTracks.filter((t) => t.id !== currentTrack.id);
+        if (candidates.length === 0) candidates = filteredTracks;
+      }
+      const next = candidates[Math.floor(Math.random() * candidates.length)];
+      playTrack(next);
+      return;
+    }
     const idx = filteredTracks.findIndex((t) => t.id === currentTrack.id);
-    if (idx === -1) return;
-    const next = filteredTracks[(idx + dir + filteredTracks.length) % filteredTracks.length];
+    if (idx === -1) {
+      playTrack(filteredTracks[0]);
+      return;
+    }
+    const rawNext = idx + dir;
+    if (fromEnded && repeatMode === 'off' && (rawNext < 0 || rawNext >= filteredTracks.length)) {
+      setIsPlaying(false);
+      return;
+    }
+    const next = filteredTracks[(rawNext + filteredTracks.length) % filteredTracks.length];
     playTrack(next);
+  };
+
+  const handlePlayAll = (shuffleStart: boolean) => {
+    if (filteredTracks.length === 0) return;
+    setShuffleOn(shuffleStart);
+    playedShuffleRef.current.clear();
+    if (shuffleStart) {
+      const first = filteredTracks[Math.floor(Math.random() * filteredTracks.length)];
+      playedShuffleRef.current.add(first.id);
+      playTrack(first);
+    } else {
+      playTrack(filteredTracks[0]);
+    }
+  };
+
+  const cycleRepeatMode = () => {
+    setRepeatMode((prev) => (prev === 'all' ? 'one' : prev === 'one' ? 'off' : 'all'));
   };
 
   // QA keyboard shortcuts
@@ -359,7 +414,7 @@ export default function App() {
         ref={audioRef}
         crossOrigin="anonymous"
         onTimeUpdate={() => setCurrentTime(audioRef.current?.currentTime || 0)}
-        onEnded={() => setIsPlaying(false)}
+        onEnded={() => stepTrack(1, true)}
       />
 
       {/* Hero Header */}
@@ -379,6 +434,14 @@ export default function App() {
               </p>
             </div>
             <div className="hero-actions">
+              <button className="btn btn-primary" onClick={() => handlePlayAll(false)} disabled={filteredTracks.length === 0}>
+                <Play size={14} />
+                Play All ({filteredTracks.length})
+              </button>
+              <button className="btn" onClick={() => handlePlayAll(true)} disabled={filteredTracks.length === 0}>
+                <Shuffle size={14} />
+                Shuffle All
+              </button>
               <button className="btn" onClick={() => setCueSheetOpen(true)}>
                 <ListMusic size={15} />
                 Cue Sheet ({cueSheet.length})
@@ -757,19 +820,43 @@ export default function App() {
           </div>
 
           <div className="player-controls">
+            <button
+              className={`btn btn-sm ${shuffleOn ? 'btn-active' : ''}`}
+              onClick={() => {
+                setShuffleOn((s) => !s);
+                playedShuffleRef.current.clear();
+              }}
+              title={shuffleOn ? 'Shuffle: ON (random order)' : 'Shuffle: OFF (sequential)'}
+            >
+              <Shuffle size={14} />
+            </button>
             <button className="btn btn-sm" onClick={() => stepTrack(-1)} disabled={!currentTrack}>
               <SkipBack size={14} />
             </button>
             <button
               className="play-circle"
               style={{ width: 38, height: 38 }}
-              onClick={() => currentTrack && playTrack(currentTrack)}
-              disabled={!currentTrack}
+              onClick={() => (currentTrack ? playTrack(currentTrack) : handlePlayAll(shuffleOn))}
+              disabled={filteredTracks.length === 0}
             >
               {isPlaying ? <Pause size={16} /> : <Play size={16} style={{ marginLeft: 2 }} />}
             </button>
             <button className="btn btn-sm" onClick={() => stepTrack(1)} disabled={!currentTrack}>
               <SkipForward size={14} />
+            </button>
+            <button
+              className={`btn btn-sm ${repeatMode !== 'off' ? 'btn-active' : ''}`}
+              onClick={cycleRepeatMode}
+              title={
+                repeatMode === 'all'
+                  ? 'Repeat: All (continuous loop)'
+                  : repeatMode === 'one'
+                    ? 'Repeat: One (loop current track)'
+                    : 'Repeat: Off (stop at end)'
+              }
+            >
+              {repeatMode === 'one' ? <Repeat1 size={14} /> : <Repeat size={14} />}
+              <span style={{ fontSize: 11 }}>{repeatMode === 'all' ? 'All' : repeatMode === 'one' ? '1' : 'Off'}</span>
             </button>
             <span className="mono" style={{ fontSize: 11.5 }}>{formatTime(currentTime)}</span>
             <input
