@@ -618,7 +618,7 @@ export default function App() {
                   {targetScale.toLocaleString()} target tracks
                 </span>
                 <span className="mono" style={{ color: 'var(--accent)' }}>
-                  v0.4 · Batch 1 Complete (300 / 1,200 Clean v2.0 Tracks)
+                  v0.5 · Batch 2 Complete (600 / 1,200 Tracks — Halfway Milestone!)
                 </span>
               </div>
               <div className="progress-bar-track">
@@ -629,7 +629,7 @@ export default function App() {
               </div>
             </div>
             <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-              Acoustic Piano · Upright Bass · Brushed Drums
+              Acoustic Piano · Upright Bass · Brushed Drums · Vibraphone
             </div>
           </div>
         </div>
