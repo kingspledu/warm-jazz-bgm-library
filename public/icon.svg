@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="96" fill="#231c17"/>
+  <circle cx="256" cy="256" r="196" fill="#14100d" stroke="#3d3128" stroke-width="6"/>
+  <circle cx="256" cy="256" r="164" fill="none" stroke="#2c241d" stroke-width="2"/>
+  <circle cx="256" cy="256" r="136" fill="none" stroke="#2c241d" stroke-width="2"/>
+  <circle cx="256" cy="256" r="108" fill="none" stroke="#2c241d" stroke-width="2"/>
+  <circle cx="256" cy="256" r="78" fill="#c47b2b"/>
+  <circle cx="256" cy="256" r="64" fill="none" stroke="#faf6ee" stroke-width="2" stroke-opacity="0.45"/>
+  <circle cx="256" cy="256" r="14" fill="#faf6ee"/>
+  <text x="256" y="232" text-anchor="middle" font-family="Georgia, serif" font-size="18" font-weight="700" fill="#faf6ee">WARM JAZZ</text>
+  <text x="256" y="294" text-anchor="middle" font-family="monospace" font-size="13" fill="#faf6ee" opacity="0.9">TRIO BGM</text>
+</svg>

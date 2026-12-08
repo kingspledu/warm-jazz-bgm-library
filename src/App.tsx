@@ -21,8 +21,19 @@ import {
   Repeat,
   Repeat1,
   Shuffle,
+  HardDriveDownload,
+  WifiOff,
+  Trash2,
+  FolderArchive,
 } from 'lucide-react';
 import type { CatalogData, CueSheetItem, QaReviewState, Track } from './types';
+import {
+  downloadPackAsZip,
+  getCachedAudioUrls,
+  getTrackUrl,
+  removePackFromOfflineCache,
+  savePackToOfflineCache,
+} from './utils/offline';
 
 const CATEGORIES = [
   'ALL',
@@ -127,6 +138,19 @@ export default function App() {
   const [repeatMode, setRepeatMode] = useState<'all' | 'one' | 'off'>('all');
   const [shuffleOn, setShuffleOn] = useState(false);
   const playedShuffleRef = useRef<Set<string>>(new Set());
+  const [customQueue, setCustomQueue] = useState<Track[] | null>(null);
+
+  // Offline Packs & PWA Cache
+  const [offlineOnly, setOfflineOnly] = useState(false);
+  const [offlineDrawerOpen, setOfflineDrawerOpen] = useState(false);
+  const [cachedUrls, setCachedUrls] = useState<Set<string>>(new Set());
+  const [packProgress, setPackProgress] = useState<{
+    packKey: string;
+    mode: 'cache' | 'zip';
+    done: number;
+    total: number;
+  } | null>(null);
+  const packAbortRef = useRef<AbortController | null>(null);
 
   // Drawers
   const [detailTrack, setDetailTrack] = useState<Track | null>(null);
@@ -167,6 +191,7 @@ export default function App() {
       .then((r) => r.json())
       .then((data: CatalogData) => setCatalog(data))
       .catch((err) => console.error('Failed to load catalog.json', err));
+    getCachedAudioUrls().then(setCachedUrls).catch(() => {});
   }, []);
 
   // Apply volume + ducking
@@ -182,6 +207,7 @@ export default function App() {
   const filteredTracks = useMemo(() => {
     const q = search.trim().toLowerCase();
     return tracks.filter((t) => {
+      if (offlineOnly && !cachedUrls.has(getTrackUrl(t))) return false;
       if (category !== 'ALL' && t.category !== category) return false;
       if (cueType !== 'ALL' && t.cueType !== cueType) return false;
       const effectiveStatus = qaMap[t.id]?.status || t.status;
@@ -197,12 +223,29 @@ export default function App() {
         t.instruments.join(' ').toLowerCase().includes(q)
       );
     });
-  }, [tracks, search, category, cueType, statusFilter, maxBpm, qaMap]);
+  }, [tracks, search, category, cueType, statusFilter, maxBpm, qaMap, offlineOnly, cachedUrls]);
 
-  const getPlayableUrl = (t: Track) => {
-    const isLocal = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
-    return isLocal ? t.localAudioUrl : t.audioUrl;
-  };
+  const offlinePacks = useMemo(() => {
+    const packs: { index: number; label: string; tracks: Track[] }[] = [];
+    const size = 30;
+    for (let i = 0; i < filteredTracks.length; i += size) {
+      const slice = filteredTracks.slice(i, i + size);
+      const packNum = Math.floor(i / size) + 1;
+      packs.push({
+        index: packNum,
+        label: `Pack ${packNum} (${i + 1}-${i + slice.length})`,
+        tracks: slice,
+      });
+    }
+    return packs;
+  }, [filteredTracks]);
+
+  const cachedTotalCount = useMemo(
+    () => tracks.filter((t) => cachedUrls.has(getTrackUrl(t))).length,
+    [tracks, cachedUrls],
+  );
+
+  const getPlayableUrl = (t: Track) => getTrackUrl(t);
 
   const playTrack = (track: Track, seekRatio?: number) => {
     const audio = audioRef.current;
@@ -324,10 +367,12 @@ export default function App() {
     a.click();
   };
 
+  const activeQueue = customQueue && customQueue.length > 0 ? customQueue : filteredTracks;
+
   const stepTrack = (dir: -1 | 1, fromEnded = false) => {
-    if (filteredTracks.length === 0) return;
+    if (activeQueue.length === 0) return;
     if (!currentTrack) {
-      playTrack(filteredTracks[0]);
+      playTrack(activeQueue[0]);
       return;
     }
     if (fromEnded && repeatMode === 'one') {
@@ -336,46 +381,149 @@ export default function App() {
     }
     if (shuffleOn && dir === 1) {
       playedShuffleRef.current.add(currentTrack.id);
-      let candidates = filteredTracks.filter((t) => !playedShuffleRef.current.has(t.id));
+      let candidates = activeQueue.filter((t) => !playedShuffleRef.current.has(t.id));
       if (candidates.length === 0) {
         if (fromEnded && repeatMode === 'off') {
           setIsPlaying(false);
           return;
         }
         playedShuffleRef.current.clear();
-        candidates = filteredTracks.filter((t) => t.id !== currentTrack.id);
-        if (candidates.length === 0) candidates = filteredTracks;
+        candidates = activeQueue.filter((t) => t.id !== currentTrack.id);
+        if (candidates.length === 0) candidates = activeQueue;
       }
       const next = candidates[Math.floor(Math.random() * candidates.length)];
       playTrack(next);
       return;
     }
-    const idx = filteredTracks.findIndex((t) => t.id === currentTrack.id);
+    const idx = activeQueue.findIndex((t) => t.id === currentTrack.id);
     if (idx === -1) {
-      playTrack(filteredTracks[0]);
+      playTrack(activeQueue[0]);
       return;
     }
     const rawNext = idx + dir;
-    if (fromEnded && repeatMode === 'off' && (rawNext < 0 || rawNext >= filteredTracks.length)) {
+    if (fromEnded && repeatMode === 'off' && (rawNext < 0 || rawNext >= activeQueue.length)) {
       setIsPlaying(false);
       return;
     }
-    const next = filteredTracks[(rawNext + filteredTracks.length) % filteredTracks.length];
+    const next = activeQueue[(rawNext + activeQueue.length) % activeQueue.length];
     playTrack(next);
   };
 
-  const handlePlayAll = (shuffleStart: boolean) => {
-    if (filteredTracks.length === 0) return;
+  const handlePlayAll = (shuffleStart: boolean, queueOverride?: Track[]) => {
+    const targetQueue = queueOverride ?? filteredTracks;
+    if (targetQueue.length === 0) return;
+    setCustomQueue(queueOverride ?? null);
     setShuffleOn(shuffleStart);
     playedShuffleRef.current.clear();
     if (shuffleStart) {
-      const first = filteredTracks[Math.floor(Math.random() * filteredTracks.length)];
+      const first = targetQueue[Math.floor(Math.random() * targetQueue.length)];
       playedShuffleRef.current.add(first.id);
       playTrack(first);
     } else {
-      playTrack(filteredTracks[0]);
+      playTrack(targetQueue[0]);
     }
   };
+
+  const handleSavePackOffline = async (packKey: string, packTracks: Track[]) => {
+    packAbortRef.current?.abort();
+    const ctrl = new AbortController();
+    packAbortRef.current = ctrl;
+    setPackProgress({ packKey, mode: 'cache', done: 0, total: packTracks.length });
+    try {
+      await savePackToOfflineCache(
+        packTracks,
+        (done, total) => setPackProgress({ packKey, mode: 'cache', done, total }),
+        ctrl.signal,
+      );
+      setCachedUrls(await getCachedAudioUrls());
+    } catch (e) {
+      if (!ctrl.signal.aborted) console.error('Offline cache failed:', e);
+    } finally {
+      setPackProgress(null);
+    }
+  };
+
+  const handleDownloadPackZip = async (packKey: string, packTracks: Track[]) => {
+    packAbortRef.current?.abort();
+    const ctrl = new AbortController();
+    packAbortRef.current = ctrl;
+    setPackProgress({ packKey, mode: 'zip', done: 0, total: packTracks.length });
+    try {
+      await downloadPackAsZip(
+        packKey,
+        packTracks,
+        (done, total) => setPackProgress({ packKey, mode: 'zip', done, total }),
+        ctrl.signal,
+      );
+    } catch (e) {
+      if (!ctrl.signal.aborted) console.error('ZIP build failed:', e);
+    } finally {
+      setPackProgress(null);
+    }
+  };
+
+  const handleRemovePackOffline = async (packTracks: Track[]) => {
+    await removePackFromOfflineCache(packTracks);
+    setCachedUrls(await getCachedAudioUrls());
+  };
+
+  // Media Session API for background playback & lock-screen / Bluetooth earbud controls
+  const mediaHandlersRef = useRef({ stepTrack, playTrack, currentTrack });
+  mediaHandlersRef.current = { stepTrack, playTrack, currentTrack };
+
+  useEffect(() => {
+    if (!('mediaSession' in navigator)) return;
+    if (currentTrack) {
+      const iconUrl = new URL('./icon.svg', window.location.href).href;
+      navigator.mediaSession.metadata = new MediaMetadata({
+        title: currentTrack.name,
+        artist: 'The Warm Little Jazz Trio',
+        album: `The Warm Little Jazz Universe (${currentTrack.category})`,
+        artwork: [{ src: iconUrl, sizes: '512x512', type: 'image/svg+xml' }],
+      });
+    }
+    navigator.mediaSession.playbackState = isPlaying ? 'playing' : 'paused';
+  }, [currentTrack, isPlaying]);
+
+  useEffect(() => {
+    if (!('mediaSession' in navigator)) return;
+    const ms = navigator.mediaSession;
+    const safeSet = (action: MediaSessionAction, fn: MediaSessionActionHandler) => {
+      try {
+        ms.setActionHandler(action, fn);
+      } catch {
+        // ignore unsupported action on some browsers
+      }
+    };
+    safeSet('play', () => {
+      audioRef.current?.play().catch(() => {});
+      setIsPlaying(true);
+    });
+    safeSet('pause', () => {
+      audioRef.current?.pause();
+      setIsPlaying(false);
+    });
+    safeSet('previoustrack', () => mediaHandlersRef.current.stepTrack(-1));
+    safeSet('nexttrack', () => mediaHandlersRef.current.stepTrack(1));
+    safeSet('seekto', (details) => {
+      if (audioRef.current && typeof details.seekTime === 'number') {
+        audioRef.current.currentTime = details.seekTime;
+      }
+    });
+    safeSet('seekbackward', (details) => {
+      if (audioRef.current) {
+        audioRef.current.currentTime = Math.max(0, audioRef.current.currentTime - (details.seekOffset || 10));
+      }
+    });
+    safeSet('seekforward', (details) => {
+      if (audioRef.current) {
+        audioRef.current.currentTime = Math.min(
+          audioRef.current.duration || 0,
+          audioRef.current.currentTime + (details.seekOffset || 10),
+        );
+      }
+    });
+  }, []);
 
   const cycleRepeatMode = () => {
     setRepeatMode((prev) => (prev === 'all' ? 'one' : prev === 'one' ? 'off' : 'all'));
@@ -441,6 +589,10 @@ export default function App() {
               <button className="btn" onClick={() => handlePlayAll(true)} disabled={filteredTracks.length === 0}>
                 <Shuffle size={14} />
                 Shuffle All
+              </button>
+              <button className="btn" onClick={() => setOfflineDrawerOpen(true)}>
+                <HardDriveDownload size={15} />
+                Offline Packs ({cachedTotalCount})
               </button>
               <button className="btn" onClick={() => setCueSheetOpen(true)}>
                 <ListMusic size={15} />
@@ -521,6 +673,14 @@ export default function App() {
               <option value="USER_REVIEW">User Review (Candidates)</option>
               <option value="REVISION_REQUIRED">Revision Required</option>
             </select>
+            <button
+              className={`btn btn-sm ${offlineOnly ? 'btn-active' : ''}`}
+              onClick={() => setOfflineOnly((v) => !v)}
+              title="Show only tracks saved for offline playback"
+            >
+              <WifiOff size={14} />
+              Offline Only ({cachedTotalCount})
+            </button>
             <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12.5, color: 'var(--text-muted)' }}>
               <Sliders size={14} />
               Max BPM: <strong className="mono">{maxBpm}</strong>
@@ -587,6 +747,9 @@ export default function App() {
                           <span className="badge badge-cat">{track.category}</span>
                           <span className="badge badge-cat">{track.cueType}</span>
                           <span className={`badge ${badgeClass}`}>{effectiveStatus}</span>
+                          {cachedUrls.has(getTrackUrl(track)) && (
+                            <span className="badge badge-approved">Offline Ready</span>
+                          )}
                           <span>• {track.targetBpmLabel}</span>
                           <span>• {track.key}</span>
                           <span>• {formatTime(track.durationSec)}</span>
@@ -738,6 +901,123 @@ export default function App() {
                   <ExternalLink size={14} /> Open in Flow Music
                 </a>
               )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Offline Packs (30 tracks/pack) Drawer */}
+      {offlineDrawerOpen && (
+        <div className="drawer-backdrop" onClick={() => setOfflineDrawerOpen(false)}>
+          <div className="drawer" onClick={(e) => e.stopPropagation()}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <h2 style={{ margin: 0 }}>Offline Packs (30 / Pack)</h2>
+              <button className="btn btn-sm" onClick={() => setOfflineDrawerOpen(false)}>
+                <X size={15} />
+              </button>
+            </div>
+            <p style={{ margin: 0, fontSize: 13, color: 'var(--text-muted)' }}>
+              Save 30-track packs directly into your browser/PWA for <strong>offline &amp; background playback</strong>{' '}
+              (with lock-screen &amp; earbud controls), or export a <strong>ZIP + M3U playlist</strong> for external
+              players (VLC, Samsung Music, Files).
+            </p>
+            <div style={{ fontSize: 12.5, padding: '8px 12px', borderRadius: 8, background: 'var(--bg-subtle)' }}>
+              <strong>Saved Offline:</strong> {cachedTotalCount} / {tracks.length} tracks ·{' '}
+              <strong>Current View:</strong> {offlinePacks.length} packs ({filteredTracks.length} tracks)
+            </div>
+
+            {packProgress && (
+              <div style={{ padding: 12, borderRadius: 10, border: '1px solid var(--accent)', background: 'var(--accent-soft)' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 12.5 }}>
+                  <span>
+                    {packProgress.mode === 'cache' ? 'Saving Offline:' : 'Building ZIP + M3U:'}{' '}
+                    <strong>{packProgress.packKey}</strong> ({packProgress.done} / {packProgress.total})
+                  </span>
+                  <button
+                    className="btn btn-sm"
+                    onClick={() => packAbortRef.current?.abort()}
+                  >
+                    Cancel
+                  </button>
+                </div>
+                <div className="progress-bar-track">
+                  <div
+                    className="progress-bar-fill"
+                    style={{ width: `${Math.max(3, (packProgress.done / Math.max(1, packProgress.total)) * 100)}%` }}
+                  />
+                </div>
+              </div>
+            )}
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              {offlinePacks.map((pack) => {
+                const cachedInPack = pack.tracks.filter((t) => cachedUrls.has(getTrackUrl(t))).length;
+                const allCached = cachedInPack === pack.tracks.length && pack.tracks.length > 0;
+                const busy = packProgress !== null;
+                return (
+                  <div
+                    key={pack.label}
+                    style={{
+                      padding: 12,
+                      border: '1px solid var(--border)',
+                      borderRadius: 10,
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: 8,
+                    }}
+                  >
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <div>
+                        <strong>{pack.label}</strong>
+                        <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+                          {pack.tracks.length} tracks · ~{Math.round(pack.tracks.length * 4.5)} MB
+                        </div>
+                      </div>
+                      <span className={`badge ${allCached ? 'badge-approved' : 'badge-cat'}`}>
+                        {cachedInPack} / {pack.tracks.length} Cached
+                      </span>
+                    </div>
+                    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                      <button
+                        className="btn btn-sm btn-primary"
+                        disabled={busy || allCached}
+                        onClick={() => handleSavePackOffline(pack.label, pack.tracks)}
+                      >
+                        <HardDriveDownload size={13} />
+                        {allCached ? 'Saved Offline' : 'Save Offline'}
+                      </button>
+                      <button
+                        className="btn btn-sm"
+                        onClick={() => {
+                          handlePlayAll(false, pack.tracks);
+                          setOfflineDrawerOpen(false);
+                        }}
+                      >
+                        <Play size={13} />
+                        Play Pack
+                      </button>
+                      <button
+                        className="btn btn-sm"
+                        disabled={busy}
+                        onClick={() => handleDownloadPackZip(pack.label, pack.tracks)}
+                      >
+                        <FolderArchive size={13} />
+                        ZIP + M3U
+                      </button>
+                      {cachedInPack > 0 && (
+                        <button
+                          className="btn btn-sm"
+                          disabled={busy}
+                          onClick={() => handleRemovePackOffline(pack.tracks)}
+                          title="Remove offline cache for this pack"
+                        >
+                          <Trash2 size={13} />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           </div>
         </div>
