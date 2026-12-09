@@ -25,8 +25,10 @@ import {
   WifiOff,
   Trash2,
   FolderArchive,
+  Flag,
+  Send,
 } from 'lucide-react';
-import type { CatalogData, CueSheetItem, QaReviewState, Track } from './types';
+import type { CatalogData, CueSheetItem, QaReviewState, RemakeRequest, Track } from './types';
 import {
   downloadPackAsZip,
   getCachedAudioUrls,
@@ -54,6 +56,17 @@ const CATEGORIES = [
 
 const SAMPLE_DIALOGUE =
   "You know, I used to think an ordinary Tuesday afternoon didn't mean much. Then we walked past the corner bakery, heard that little piano drifting through the open window, and somehow everything felt warm again.";
+
+const REMAKE_REASONS = [
+  'Not Great — Try Again',
+  'Voice / Spoken Artifact',
+  'Abrupt Intro / False Ending',
+  'Mood / Style Mismatch',
+  'Repetitive / Monotonous',
+  'Audio Glitch / Clipping',
+];
+
+const GITHUB_REPO_URL = 'https://github.com/kingspledu/warm-jazz-bgm-library';
 
 function formatTime(sec: number): string {
   if (!Number.isFinite(sec) || sec < 0) return '0:00';
@@ -156,6 +169,18 @@ export default function App() {
   const [detailTrack, setDetailTrack] = useState<Track | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [cueSheetOpen, setCueSheetOpen] = useState(false);
+  const [remakeDrawerOpen, setRemakeDrawerOpen] = useState(false);
+  const [remakeModalTrack, setRemakeModalTrack] = useState<Track | null>(null);
+  const [draftReasons, setDraftReasons] = useState<string[]>(['Not Great — Try Again']);
+  const [draftNote, setDraftNote] = useState('');
+  const [remakeCopied, setRemakeCopied] = useState(false);
+  const [remakeRequests, setRemakeRequests] = useState<RemakeRequest[]>(() => {
+    try {
+      return JSON.parse(localStorage.getItem('jazz_remake_requests_v1') || '[]');
+    } catch {
+      return [];
+    }
+  });
   const [cueSheet, setCueSheet] = useState<CueSheetItem[]>(() => {
     try {
       return JSON.parse(localStorage.getItem('jazz_cue_sheet') || '[]');
@@ -333,6 +358,115 @@ export default function App() {
     a.href = URL.createObjectURL(blob);
     a.download = 'SCENE_CUE_MAP.md';
     a.click();
+  };
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('jazz_remake_requests_v1', JSON.stringify(remakeRequests));
+    } catch {
+      // ignore storage quota errors
+    }
+  }, [remakeRequests]);
+
+  const remakeMap = useMemo(() => {
+    const m = new Map<string, RemakeRequest>();
+    for (const r of remakeRequests) m.set(r.trackId, r);
+    return m;
+  }, [remakeRequests]);
+
+  const openRemakeModal = (track: Track) => {
+    const existing = remakeMap.get(track.id);
+    setDraftReasons(existing?.reasons?.length ? existing.reasons : ['Not Great — Try Again']);
+    setDraftNote(existing?.note || '');
+    setRemakeModalTrack(track);
+  };
+
+  const toggleDraftReason = (reason: string) => {
+    setDraftReasons((prev) =>
+      prev.includes(reason) ? prev.filter((r) => r !== reason) : [...prev, reason],
+    );
+  };
+
+  const saveRemakeRequest = () => {
+    if (!remakeModalTrack) return;
+    const reasons = draftReasons.length > 0 ? draftReasons : ['Not Great — Try Again'];
+    const entry: RemakeRequest = {
+      trackId: remakeModalTrack.id,
+      name: remakeModalTrack.name,
+      category: remakeModalTrack.category,
+      batch: remakeModalTrack.batch,
+      reasons,
+      note: draftNote.trim(),
+      createdAt: new Date().toISOString(),
+    };
+    setRemakeRequests((prev) => {
+      const idx = prev.findIndex((r) => r.trackId === entry.trackId);
+      if (idx >= 0) {
+        const next = [...prev];
+        next[idx] = entry;
+        return next;
+      }
+      return [entry, ...prev];
+    });
+    setRemakeModalTrack(null);
+  };
+
+  const removeRemakeRequest = (trackId: string) => {
+    setRemakeRequests((prev) => prev.filter((r) => r.trackId !== trackId));
+  };
+
+  const exportRemakeJson = () => {
+    const payload = {
+      exportedAt: new Date().toISOString(),
+      count: remakeRequests.length,
+      trackIds: remakeRequests.map((r) => r.trackId),
+      requests: remakeRequests,
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `remake_queue_${remakeRequests.length}tracks.json`;
+    a.click();
+  };
+
+  const buildRemakeMarkdown = () => {
+    const lines = [
+      `## Track Remake Request (${remakeRequests.length} tracks)`,
+      '',
+      '| Track ID | Title | Batch | Reasons | Note |',
+      '|---|---|---|---|---|',
+      ...remakeRequests.map(
+        (r) =>
+          `| \`${r.trackId}\` | ${r.name} | ${r.batch} | ${r.reasons.join(', ')} | ${r.note.replace(/\|/g, '/') || '-'} |`,
+      ),
+      '',
+      '```json',
+      JSON.stringify(
+        remakeRequests.map((r) => ({ id: r.trackId, reasons: r.reasons, note: r.note })),
+        null,
+        2,
+      ),
+      '```',
+    ];
+    return lines.join('\n');
+  };
+
+  const copyRemakeList = () => {
+    navigator.clipboard.writeText(buildRemakeMarkdown());
+    setRemakeCopied(true);
+    setTimeout(() => setRemakeCopied(false), 1800);
+  };
+
+  const submitRemakeToGitHub = () => {
+    const title = `[Remake Request] ${remakeRequests.length} track(s): ${remakeRequests
+      .slice(0, 3)
+      .map((r) => r.trackId)
+      .join(', ')}${remakeRequests.length > 3 ? '...' : ''}`;
+    const body = buildRemakeMarkdown();
+    const url = `${GITHUB_REPO_URL}/issues/new?labels=remake-request&title=${encodeURIComponent(
+      title,
+    )}&body=${encodeURIComponent(body)}`;
+    window.open(url, '_blank', 'noopener,noreferrer');
   };
 
   const updateQa = (trackId: string, patch: Partial<QaReviewState>) => {
@@ -599,6 +733,14 @@ export default function App() {
                 Cue Sheet ({cueSheet.length})
               </button>
               <button
+                className={`btn ${remakeRequests.length > 0 ? 'btn-active' : ''}`}
+                onClick={() => setRemakeDrawerOpen(true)}
+                title="View tracks flagged for remake / regeneration"
+              >
+                <Flag size={15} />
+                Remake List ({remakeRequests.length})
+              </button>
+              <button
                 className="btn"
                 onClick={() => setTheme((prev) => (prev === 'light' ? 'dark' : 'light'))}
                 title="Toggle color theme"
@@ -774,6 +916,14 @@ export default function App() {
                       >
                         <ListMusic size={13} />
                         {inSheet ? 'In Cue Sheet' : '+ Cue Sheet'}
+                      </button>
+                      <button
+                        className={`btn btn-sm ${remakeMap.has(track.id) ? 'btn-active' : ''}`}
+                        onClick={() => openRemakeModal(track)}
+                        title="Flag this track for remake / regeneration"
+                      >
+                        <Flag size={13} />
+                        {remakeMap.has(track.id) ? 'Flagged' : 'Remake'}
                       </button>
                       <button className="btn btn-sm" onClick={() => setDetailTrack(track)}>
                         <FileText size={13} />
@@ -1087,6 +1237,191 @@ export default function App() {
         </div>
       )}
 
+      {/* Remake Request Modal (triggered from Player or Track Card) */}
+      {remakeModalTrack && (
+        <div className="drawer-backdrop" onClick={() => setRemakeModalTrack(null)}>
+          <div
+            className="drawer"
+            style={{ maxWidth: 460, height: 'auto', maxHeight: '85vh', margin: 'auto', borderRadius: 16 }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+              <div>
+                <div className="mono" style={{ fontSize: 12, color: 'var(--accent)' }}>
+                  FLAG FOR REMAKE · {remakeModalTrack.id}
+                </div>
+                <h2 style={{ margin: '4px 0 0', fontSize: 18 }}>{remakeModalTrack.name}</h2>
+              </div>
+              <button className="btn btn-sm" onClick={() => setRemakeModalTrack(null)}>
+                <X size={15} />
+              </button>
+            </div>
+            <p style={{ margin: 0, fontSize: 13, color: 'var(--text-muted)' }}>
+              Why should this track be regenerated? Pick one or more reasons and add an optional note.
+            </p>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+              {REMAKE_REASONS.map((reason) => {
+                const selected = draftReasons.includes(reason);
+                return (
+                  <button
+                    key={reason}
+                    type="button"
+                    className={`btn btn-sm ${selected ? 'btn-primary' : ''}`}
+                    onClick={() => toggleDraftReason(reason)}
+                  >
+                    {selected && <Check size={12} />}
+                    {reason}
+                  </button>
+                );
+              })}
+            </div>
+            <textarea
+              className="select-input"
+              rows={3}
+              placeholder="Optional note (e.g., 'voice heard at 0:42', 'too slow for comedy', 'try brighter piano')..."
+              value={draftNote}
+              onChange={(e) => setDraftNote(e.target.value)}
+              style={{ width: '100%', resize: 'vertical', fontFamily: 'inherit' }}
+            />
+            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
+              {remakeMap.has(remakeModalTrack.id) ? (
+                <button
+                  className="btn btn-sm"
+                  onClick={() => {
+                    removeRemakeRequest(remakeModalTrack.id);
+                    setRemakeModalTrack(null);
+                  }}
+                >
+                  <Trash2 size={13} /> Remove Flag
+                </button>
+              ) : (
+                <span />
+              )}
+              <div style={{ display: 'flex', gap: 8 }}>
+                <button className="btn btn-sm" onClick={() => setRemakeModalTrack(null)}>
+                  Cancel
+                </button>
+                <button className="btn btn-primary btn-sm" onClick={saveRemakeRequest}>
+                  <Flag size={13} /> Save to Remake List
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Remake List Collection Drawer */}
+      {remakeDrawerOpen && (
+        <div className="drawer-backdrop" onClick={() => setRemakeDrawerOpen(false)}>
+          <div className="drawer" onClick={(e) => e.stopPropagation()}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <h2 style={{ margin: 0 }}>Remake Request List ({remakeRequests.length})</h2>
+              <button className="btn btn-sm" onClick={() => setRemakeDrawerOpen(false)}>
+                <X size={15} />
+              </button>
+            </div>
+            <p style={{ margin: 0, fontSize: 13, color: 'var(--text-muted)' }}>
+              Flag tracks while listening using the <strong>Remake</strong> button on the player. Submit your list to
+              the shared GitHub Remake Board or export <code>remake_queue.json</code> for batch regeneration.
+            </p>
+            {remakeRequests.length === 0 ? (
+              <div style={{ padding: 24, textAlign: 'center', color: 'var(--text-muted)' }}>
+                No tracks flagged yet. Click <strong>Remake</strong> on the bottom player while listening to any track!
+              </div>
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 10, overflowY: 'auto', flex: 1 }}>
+                {remakeRequests.map((req) => {
+                  const t = tracks.find((tr) => tr.id === req.trackId);
+                  return (
+                    <div key={req.trackId} style={{ padding: 12, border: '1px solid var(--border)', borderRadius: 10 }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                        <div style={{ minWidth: 0 }}>
+                          <div className="mono" style={{ fontSize: 11, color: 'var(--accent)' }}>
+                            {req.trackId} · {req.batch}
+                          </div>
+                          <strong style={{ fontSize: 13.5 }}>{req.name}</strong>
+                        </div>
+                        <div style={{ display: 'flex', gap: 4 }}>
+                          {t && (
+                            <button
+                              className="btn btn-sm"
+                              onClick={() => playTrack(t)}
+                              title="Audition track"
+                            >
+                              <Play size={12} />
+                            </button>
+                          )}
+                          {t && (
+                            <button
+                              className="btn btn-sm"
+                              onClick={() => openRemakeModal(t)}
+                              title="Edit reason/note"
+                            >
+                              Edit
+                            </button>
+                          )}
+                          <button
+                            className="btn btn-sm"
+                            onClick={() => removeRemakeRequest(req.trackId)}
+                            title="Remove from list"
+                          >
+                            <X size={13} />
+                          </button>
+                        </div>
+                      </div>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginTop: 6 }}>
+                        {req.reasons.map((r) => (
+                          <span
+                            key={r}
+                            style={{
+                              fontSize: 11,
+                              padding: '2px 7px',
+                              borderRadius: 999,
+                              background: 'var(--surface-alt)',
+                              border: '1px solid var(--border)',
+                            }}
+                          >
+                            {r}
+                          </span>
+                        ))}
+                      </div>
+                      {req.note && (
+                        <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 6 }}>
+                          Note: {req.note}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+            {remakeRequests.length > 0 && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                <button className="btn btn-primary" onClick={submitRemakeToGitHub}>
+                  <Send size={14} /> Submit to GitHub Remake Board (Shared)
+                </button>
+                <div style={{ display: 'flex', gap: 8 }}>
+                  <button className="btn" style={{ flex: 1 }} onClick={exportRemakeJson}>
+                    <Download size={14} /> Export remake_queue.json
+                  </button>
+                  <button className="btn" style={{ flex: 1 }} onClick={copyRemakeList}>
+                    {remakeCopied ? <Check size={14} /> : <Copy size={14} />}
+                    {remakeCopied ? 'Copied!' : 'Copy List'}
+                  </button>
+                </div>
+                <button
+                  className="btn btn-sm"
+                  onClick={() => setRemakeRequests([])}
+                  style={{ color: 'var(--text-muted)' }}
+                >
+                  <Trash2 size={13} /> Clear All Flagged Tracks
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* Persistent Bottom Studio Player */}
       <footer className="bottom-player">
         <div className="player-inner">
@@ -1154,6 +1489,24 @@ export default function App() {
           </div>
 
           <div className="duck-controls">
+            <button
+              className={`btn btn-sm ${currentTrack && remakeMap.has(currentTrack.id) ? 'btn-active' : ''}`}
+              disabled={!currentTrack}
+              onClick={() => currentTrack && openRemakeModal(currentTrack)}
+              title="Flag the currently playing track as not great / request remake"
+            >
+              <Flag size={13} />
+              {currentTrack && remakeMap.has(currentTrack.id) ? 'Flagged' : 'Remake'}
+            </button>
+            {remakeRequests.length > 0 && (
+              <button
+                className="btn btn-sm"
+                onClick={() => setRemakeDrawerOpen(true)}
+                title="Open Remake Request List"
+              >
+                List ({remakeRequests.length})
+              </button>
+            )}
             <button
               className={`btn btn-sm ${voiceSimActive ? 'btn-primary' : ''}`}
               onClick={toggleDialogueTest}

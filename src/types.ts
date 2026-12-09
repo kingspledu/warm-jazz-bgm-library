@@ -57,3 +57,13 @@ export interface QaReviewState {
   technical: number;
   notes: string;
 }
+
+export interface RemakeRequest {
+  trackId: string;
+  name: string;
+  category: string;
+  batch: string;
+  reasons: string[];
+  note: string;
+  createdAt: string;
+}
