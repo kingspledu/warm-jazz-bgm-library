@@ -740,6 +740,14 @@ export default function App() {
                 <Flag size={15} />
                 Remake List ({remakeRequests.length})
               </button>
+              <a
+                className="btn"
+                href="./docs.html"
+                title="Browse full production bible, scripts, manifests & reproduction guide"
+              >
+                <FileText size={15} />
+                Docs &amp; Archive
+              </a>
               <button
                 className="btn"
                 onClick={() => setTheme((prev) => (prev === 'light' ? 'dark' : 'light'))}

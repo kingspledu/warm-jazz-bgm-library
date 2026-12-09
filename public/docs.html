@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Docs &amp; Reproduction Archive — The Warm Little Jazz Universe</title>
+    <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+    <style>
+      :root {
+        --bg: #f6f1e7;
+        --surface: #fffdf8;
+        --surface-alt: #efe7d8;
+        --border: #dfd3be;
+        --text: #2a2118;
+        --muted: #6e5d4b;
+        --accent: #b86b24;
+        --accent-soft: #f4e2cc;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+        background: var(--bg);
+        color: var(--text);
+        line-height: 1.6;
+      }
+      .wrap { max-width: 980px; margin: 0 auto; padding: 32px 20px 64px; }
+      header {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 16px;
+        padding: 28px;
+        margin-bottom: 24px;
+      }
+      .eyebrow {
+        font-size: 12px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        color: var(--accent);
+      }
+      h1 { margin: 6px 0 8px; font-size: 28px; }
+      h2 { margin: 28px 0 12px; font-size: 20px; border-bottom: 1px solid var(--border); padding-bottom: 6px; }
+      p { margin: 8px 0; color: var(--muted); }
+      .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 9px 14px;
+        border-radius: 10px;
+        border: 1px solid var(--border);
+        background: var(--surface);
+        color: var(--text);
+        text-decoration: none;
+        font-size: 13.5px;
+        font-weight: 600;
+      }
+      .btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+      .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; }
+      .card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        padding: 18px;
+      }
+      .card h3 { margin: 0 0 8px; font-size: 15.5px; }
+      .card ul { margin: 0; padding-left: 18px; }
+      .card li { margin: 5px 0; font-size: 13.5px; }
+      a { color: var(--accent); text-decoration: none; }
+      a:hover { text-decoration: underline; }
+      code {
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-size: 12.5px;
+        background: var(--surface-alt);
+        padding: 2px 6px;
+        border-radius: 5px;
+      }
+      .stats {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+        gap: 10px;
+        margin-top: 16px;
+      }
+      .stat {
+        background: var(--surface-alt);
+        border-radius: 10px;
+        padding: 12px 14px;
+      }
+      .stat strong { display: block; font-size: 20px; color: var(--text); }
+      .stat span { font-size: 12px; color: var(--muted); }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <header>
+        <div class="eyebrow">Open Production Archive · v1.0 Master Edition</div>
+        <h1>The Warm Little Jazz Universe — Docs &amp; Reproduction Portal</h1>
+        <p>
+          Complete production bible, sanitized 1,200-track prompt manifests, automated QA scripts, transcoding
+          pipelines, and GitHub Pages architecture — everything needed to inspect or reproduce the entire library.
+        </p>
+        <div class="stats">
+          <div class="stat"><strong>1,200</strong><span>Published Tracks (100%)</span></div>
+          <div class="stat"><strong>54.9 hrs</strong><span>Total Acoustic Runtime</span></div>
+          <div class="stat"><strong>40 Packs</strong><span>30-Track Offline Packs</span></div>
+          <div class="stat"><strong>8 Repos</strong><span>100% GitHub Pages</span></div>
+        </div>
+        <div class="actions">
+          <a class="btn btn-primary" href="./">← Back to Music Library</a>
+          <a class="btn" href="https://github.com/kingspledu/warm-jazz-bgm-library/blob/main/REPRODUCTION_GUIDE.md" target="_blank" rel="noreferrer">Step-by-Step Reproduction Guide</a>
+          <a class="btn" href="https://github.com/kingspledu/warm-jazz-bgm-library/tree/main/production-archive" target="_blank" rel="noreferrer">Browse Archive on GitHub</a>
+          <a class="btn" href="https://github.com/kingspledu/warm-jazz-bgm-library/blob/main/production-archive/00_PROJECT_ADMIN/TRACK_REGISTER_1200.csv" target="_blank" rel="noreferrer">1,200-Track CSV Register</a>
+        </div>
+      </header>
+
+      <h2>1. Music Bible, Specs &amp; Administration</h2>
+      <div class="grid">
+        <div class="card">
+          <h3>📖 Music Bible &amp; Sonic Identity</h3>
+          <ul>
+            <li><a href="https://github.com/kingspledu/warm-jazz-bgm-library/blob/main/production-archive/01_MUSIC_BIBLE/MUSIC_BIBLE.md" target="_blank" rel="noreferrer">MUSIC_BIBLE.md</a></li>
+            <li><a href="https://github.com/kingspledu/warm-jazz-bgm-library/blob/main/production-archive/01_MUSIC_BIBLE/SONIC_IDENTITY.md" target="_blank" rel="noreferrer">SONIC_IDENTITY.md</a></li>
+            <li><a href="https://github.com/kingspledu/warm-jazz-bgm-library/blob/main/production-archive/01_MUSIC_BIBLE/FLOW_MUSIC_PRODUCER_INSTRUCTIONS.md" target="_blank" rel="noreferrer">FLOW_MUSIC_PRODUCER_INSTRUCTIONS.md</a></li>
+            <li><a href="https://github.com/kingspledu/warm-jazz-bgm-library/blob/main/production-archive/02_MASTER_THEME/APPROVED/MASTER_THEME_SPEC.md" target="_blank" rel="noreferrer">MASTER_THEME_SPEC.md (Quickstep Porch)</a></li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3>📋 Master Spec, Plan &amp; Logs</h3>
+          <ul>
+            <li><a href="https://github.com/kingspledu/warm-jazz-bgm-library/blob/main/production-archive/00_PROJECT_ADMIN/MASTER_SPEC.md" target="_blank" rel="noreferrer">MASTER_SPEC.md</a></li>
+            <li><a href="https://github.com/kingspledu/warm-jazz-bgm-library/blob/main/production-archive/00_PROJECT_ADMIN/MASTER_DEPLOYMENT_PLAN.md" target="_blank" rel="noreferrer">MASTER_DEPLOYMENT_PLAN.md</a></li>
+            <li><a href="https://github.com/kingspledu/warm-jazz-bgm-library/blob/main/production-archive/00_PROJECT_ADMIN/DECISION_LOG.md" target="_blank" rel="noreferrer">DECISION_LOG.md</a></li>
+            <li><a href="https://github.com/kingspledu/warm-jazz-bgm-library/blob/main/production-archive/00_PROJECT_ADMIN/PROJECT_STATUS.md" target="_blank" rel="noreferrer">PROJECT_STATUS.md</a></li>
+            <li><a href="https://github.com/kingspledu/warm-jazz-bgm-library/blob/main/production-archive/00_PROJECT_ADMIN/TRACK_REGISTER_1200.csv" target="_blank" rel="noreferrer">TRACK_REGISTER_1200.csv (All 1,200 Tracks)</a></li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3>🎯 QA Rubric &amp; Prompt Templates</h3>
+          <ul>
+            <li><a href="https://github.com/kingspledu/warm-jazz-bgm-library/blob/main/production-archive/07_QA/QA_SCORECARD.md" target="_blank" rel="noreferrer">QA_SCORECARD.md</a></li>
+            <li><a href="https://github.com/kingspledu/warm-jazz-bgm-library/blob/main/production-archive/07_QA/LISTENING_NOTES.md" target="_blank" rel="noreferrer">LISTENING_NOTES.md</a></li>
+            <li><a href="https://github.com/kingspledu/warm-jazz-bgm-library/blob/main/production-archive/08_PROMPT_LIBRARY/MASTER_THEME_PROMPT.md" target="_blank" rel="noreferrer">MASTER_THEME_PROMPT.md</a></li>
+            <li><a href="https://github.com/kingspledu/warm-jazz-bgm-library/blob/main/production-archive/08_PROMPT_LIBRARY/SCENE_CUE_PROMPTS.md" target="_blank" rel="noreferrer">SCENE_CUE_PROMPTS.md</a></li>
+            <li><a href="https://github.com/kingspledu/warm-jazz-bgm-library/blob/main/production-archive/08_PROMPT_LIBRARY/REVISION_PROMPTS.md" target="_blank" rel="noreferrer">REVISION_PROMPTS.md</a></li>
+          </ul>
+        </div>
+      </div>
+
+      <h2>2. Reproduction Scripts &amp; All 1,200 Sanitized Prompts</h2>
+      <div class="grid">
+        <div class="card">
+          <h3>🎼 Manifest Generators &amp; JSON Prompts</h3>
+          <ul>
+            <li>Batch 1 (1–300): <a href="https://github.com/kingspledu/warm-jazz-bgm-library/blob/main/production-archive/10_SCRIPTS/generate_batch1_manifest.py" target="_blank" rel="noreferrer">generator.py</a> · <a href="https://github.com/kingspledu/warm-jazz-bgm-library/blob/main/production-archive/10_SCRIPTS/batch1_manifest.json" target="_blank" rel="noreferrer">batch1_manifest.json</a></li>
+            <li>Batch 2 (301–600): <a href="https://github.com/kingspledu/warm-jazz-bgm-library/blob/main/production-archive/10_SCRIPTS/generate_batch2_manifest.py" target="_blank" rel="noreferrer">generator.py</a> · <a href="https://github.com/kingspledu/warm-jazz-bgm-library/blob/main/production-archive/10_SCRIPTS/batch2_manifest.json" target="_blank" rel="noreferrer">batch2_manifest.json</a></li>
+            <li>Batch 3 (601–900): <a href="https://github.com/kingspledu/warm-jazz-bgm-library/blob/main/production-archive/10_SCRIPTS/generate_batch3_manifest.py" target="_blank" rel="noreferrer">generator.py</a> · <a href="https://github.com/kingspledu/warm-jazz-bgm-library/blob/main/production-archive/10_SCRIPTS/batch3_manifest.json" target="_blank" rel="noreferrer">batch3_manifest.json</a></li>
+            <li>Batch 4 (901–1200): <a href="https://github.com/kingspledu/warm-jazz-bgm-library/blob/main/production-archive/10_SCRIPTS/generate_batch4_manifest.py" target="_blank" rel="noreferrer">generator.py</a> · <a href="https://github.com/kingspledu/warm-jazz-bgm-library/blob/main/production-archive/10_SCRIPTS/batch4_manifest.json" target="_blank" rel="noreferrer">batch4_manifest.json</a></li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3>⚙️ Automated QA, Transcoding &amp; Sync</h3>
+          <ul>
+            <li><a href="https://github.com/kingspledu/warm-jazz-bgm-library/blob/main/production-archive/10_SCRIPTS/qa_audio_check.py" target="_blank" rel="noreferrer">qa_audio_check.py</a> (False-Ending Intro &amp; Clipping Gate)</li>
+            <li><a href="https://github.com/kingspledu/warm-jazz-bgm-library/blob/main/production-archive/10_SCRIPTS/build_catalog.py" target="_blank" rel="noreferrer">build_catalog.py</a> &amp; <a href="https://github.com/kingspledu/warm-jazz-bgm-library/blob/main/production-archive/10_SCRIPTS/sync_checkpoint.py" target="_blank" rel="noreferrer">sync_checkpoint.py</a></li>
+            <li><a href="https://github.com/kingspledu/warm-jazz-bgm-library/blob/main/production-archive/10_SCRIPTS/sync_batch2.py" target="_blank" rel="noreferrer">sync_batch2.py</a> · <a href="https://github.com/kingspledu/warm-jazz-bgm-library/blob/main/production-archive/10_SCRIPTS/sync_batch3.py" target="_blank" rel="noreferrer">sync_batch3.py</a> · <a href="https://github.com/kingspledu/warm-jazz-bgm-library/blob/main/production-archive/10_SCRIPTS/sync_batch4.py" target="_blank" rel="noreferrer">sync_batch4.py</a></li>
+            <li><a href="https://github.com/kingspledu/warm-jazz-bgm-library/blob/main/production-archive/10_SCRIPTS/requirements.txt" target="_blank" rel="noreferrer">requirements.txt</a> (<code>imageio-ffmpeg</code>, <code>mutagen</code>)</li>
+          </ul>
+        </div>
+      </div>
+
+      <h2>3. Audio Hosting Repositories (192 kbps MP3 · GitHub Pages)</h2>
+      <div class="card">
+        <ul>
+          <li><strong>Batch 1 (300 tracks):</strong> <a href="https://github.com/kingspledu/warm-jazz-bgm-audio-1" target="_blank" rel="noreferrer">kingspledu/warm-jazz-bgm-audio-1</a></li>
+          <li><strong>Batch 2 (300 tracks):</strong> <a href="https://github.com/kingspledu/warm-jazz-bgm-audio-2" target="_blank" rel="noreferrer">warm-jazz-bgm-audio-2</a> (150) · <a href="https://github.com/kingspledu/warm-jazz-bgm-audio-3" target="_blank" rel="noreferrer">warm-jazz-bgm-audio-3</a> (150)</li>
+          <li><strong>Batch 3 (300 tracks):</strong> <a href="https://github.com/kingspledu/warm-jazz-bgm-audio-4" target="_blank" rel="noreferrer">warm-jazz-bgm-audio-4</a> (150) · <a href="https://github.com/kingspledu/warm-jazz-bgm-audio-5" target="_blank" rel="noreferrer">warm-jazz-bgm-audio-5</a> (150)</li>
+          <li><strong>Batch 4 (300 tracks):</strong> <a href="https://github.com/kingspledu/warm-jazz-bgm-audio-6" target="_blank" rel="noreferrer">warm-jazz-bgm-audio-6</a> (150) · <a href="https://github.com/kingspledu/warm-jazz-bgm-audio-7" target="_blank" rel="noreferrer">warm-jazz-bgm-audio-7</a> (150)</li>
+        </ul>
+      </div>
+    </div>
+  </body>
+</html>
