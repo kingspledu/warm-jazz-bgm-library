@@ -760,7 +760,7 @@ export default function App() {
                   {targetScale.toLocaleString()} target tracks
                 </span>
                 <span className="mono" style={{ color: 'var(--accent)' }}>
-                  v0.6 · Batch 3 Complete (900 / 1,200 Tracks — 75% Milestone!)
+                  v1.0 · COMPLETE! (1,200 / 1,200 Tracks — Master Edition)
                 </span>
               </div>
               <div className="progress-bar-track">
